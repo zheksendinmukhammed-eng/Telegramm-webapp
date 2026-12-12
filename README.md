@@ -38,6 +38,15 @@
 }
 ```
 
+## Тесты
+
+Headless smoke-тест (jsdom): загрузка → меню → игра → слияния → звук → настройки → лидерборд.
+
+```bash
+npm i jsdom
+node tests/smoke.test.js
+```
+
 ## Стек
 
 Ванильный JS + [matter-js](https://github.com/liabru/matter-js) (вшит локально). Спрайты нарисованы кодом (canvas, без картинок). Никакого билда.

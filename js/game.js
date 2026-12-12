@@ -1,7 +1,11 @@
 (function () {
   'use strict';
 
-  var { Engine, World, Bodies, Events, Composite } = Matter;
+  var MatterEngine = Matter.Engine;
+  var MatterWorld = Matter.World;
+  var MatterBodies = Matter.Bodies;
+  var MatterEvents = Matter.Events;
+  var MatterComposite = Matter.Composite;
 
   var W = 400, H = 620;
   var WALL = 12;
@@ -20,17 +24,22 @@
     { name: 'КИТИБАРА',          r: 80, color: '#5c9fd4' }
   ];
 
-  // Блок-Бласт стайл: за размер нового зверя и за комбо
   var TIER_WORDS = { 4: 'great', 5: 'super', 6: 'amazing', 7: 'incredible', 8: 'unbelievable', 9: 'legendary' };
   var COMBO_WORDS = ['nice', 'great', 'super', 'amazing', 'incredible', 'unbelievable', 'legendary'];
+  var WORD_TEXT = {
+    nice: 'NICE!', great: 'GREAT!', super: 'SUPER!', amazing: 'AMAZING!',
+    incredible: 'INCREDIBLE!', unbelievable: 'UNBELIEVABLE!', legendary: 'LEGENDARY!'
+  };
 
   var canvas = document.getElementById('game');
   var ctx = canvas.getContext('2d');
 
   var engine, world, score, best, over, dropX, nextTier;
-  var overTimer = 0, lastDrop = 0, lastTs = 0, recordShown = false;
+  var overTimer = 0, lastDrop = 0, lastTs = 0, lastRender = 0, recordShown = false;
+  var running = false, started = false;
   var particles = [], rings = [], floaters = [], shake = 0;
   var comboCount = 0, comboTime = 0;
+  var frames = 0, fpsTime = 0;
 
   var el = {
     score: document.getElementById('score'),
@@ -53,7 +62,10 @@
     nameInput: document.getElementById('nameInput'),
     submitScore: document.getElementById('submitScore'),
     mute: document.getElementById('muteBtn'),
-    stage: document.getElementById('stage')
+    back: document.getElementById('backBtn'),
+    toMenu: document.getElementById('toMenuBtn'),
+    stage: document.getElementById('stage'),
+    fps: document.getElementById('fpsCounter')
   };
 
   best = parseInt(localStorage.getItem('capybara_best') || '0', 10);
@@ -75,11 +87,12 @@
   }
 
   function updateMuteIcon() {
-    el.mute.textContent = Sfx.muted ? '🔇' : '🔊';
+    var on = Settings.get('sfx') || Settings.get('music');
+    el.mute.textContent = on ? '🔊' : '🔇';
   }
 
   function init() {
-    engine = Engine.create();
+    engine = MatterEngine.create();
     engine.gravity.y = 1.1;
     world = engine.world;
     score = 0; over = false; overTimer = 0; lastDrop = 0;
@@ -91,27 +104,31 @@
     el.restart.classList.add('hidden');
     el.submitStatus.textContent = '';
 
-    World.clear(world, false);
-    Engine.clear(engine);
+    MatterWorld.clear(world, false);
+    MatterEngine.clear(engine);
 
     var opts = { isStatic: true, render: { visible: false }, friction: 0.4 };
-    World.add(world, [
-      Bodies.rectangle(W / 2, H - WALL / 2, W, WALL, opts),
-      Bodies.rectangle(WALL / 2, H / 2, WALL, H, opts),
-      Bodies.rectangle(W - WALL / 2, H / 2, WALL, H, opts)
+    MatterWorld.add(world, [
+      MatterBodies.rectangle(W / 2, H - WALL / 2, W, WALL, opts),
+      MatterBodies.rectangle(WALL / 2, H / 2, WALL, H, opts),
+      MatterBodies.rectangle(W - WALL / 2, H / 2, WALL, H, opts)
     ]);
 
-    Events.off(engine, 'collisionStart');
-    Events.on(engine, 'collisionStart', onCollide);
+    MatterEvents.off(engine, 'collisionStart');
+    MatterEvents.on(engine, 'collisionStart', onCollide);
+    spawnAim();
     lastTs = 0;
-    requestAnimationFrame(loop);
+    if (!running) {
+      running = true;
+      requestAnimationFrame(loop);
+    }
   }
 
   function drop() {
     if (over || Date.now() - lastDrop < DROP_COOLDOWN) return;
     var t = TIERS[nextTier];
     var x = Math.max(WALL + t.r, Math.min(W - WALL - t.r, dropX));
-    var body = Bodies.circle(x, DANGER_Y + t.r - 10, t.r, {
+    var body = MatterBodies.circle(x, DANGER_Y + t.r - 10, t.r, {
       restitution: 0.25,
       friction: 0.35,
       frictionStatic: 0.6,
@@ -120,7 +137,7 @@
     body.tier = nextTier;
     body.createdAt = Date.now();
     body.squash = 0;
-    World.add(world, body);
+    MatterWorld.add(world, body);
     Sfx.land(nextTier);
     lastDrop = Date.now();
     spawnAim();
@@ -135,8 +152,8 @@
       var t = a.tier;
       var mx = (a.position.x + b.position.x) / 2;
       var my = (a.position.y + b.position.y) / 2;
-      World.remove(world, a);
-      World.remove(world, b);
+      MatterWorld.remove(world, a);
+      MatterWorld.remove(world, b);
       addScore(t + 1);
       burst(mx, my, t + 1, t + 1);
       Sfx.merge(t);
@@ -147,13 +164,13 @@
       var newTier = t + 1;
       if (newTier < TIERS.length) {
         var nt = TIERS[newTier];
-        var nb = Bodies.circle(mx, my, nt.r, {
+        var nb = MatterBodies.circle(mx, my, nt.r, {
           restitution: 0.25, friction: 0.35, frictionStatic: 0.6, density: 0.0012
         });
         nb.tier = newTier;
         nb.createdAt = Date.now();
         nb.squash = 1;
-        World.add(world, nb);
+        MatterWorld.add(world, nb);
       } else {
         addScore(50);
         toast('🐋🐋 ДВЕ КИТИБАРЫ! ЛЕГЕНДА! +50 🐋🐋');
@@ -166,11 +183,12 @@
         bigWord(word);
         Voice.say(word);
       }
-      if (newTier >= 6) shake = Math.min(shake + 8, 14);
+      if (newTier >= 6 && Settings.get('gfx') === 'high') shake = Math.min(shake + 8, 14);
     });
   }
 
   function burst(x, y, n, tier) {
+    if (Settings.get('gfx') !== 'high') return;
     var color = TIERS[Math.min(tier, TIERS.length - 1)].color;
     var count = 10 + tier * 2;
     for (var i = 0; i < count; i++) {
@@ -192,7 +210,7 @@
   function bigWord(key) {
     var d = document.createElement('div');
     d.className = 'bigword';
-    d.textContent = { nice: 'NICE!', great: 'GREAT!', super: 'SUPER!', amazing: 'AMAZING!', incredible: 'INCREDIBLE!', unbelievable: 'UNBELIEVABLE!', legendary: 'LEGENDARY!' }[key] || key;
+    d.textContent = WORD_TEXT[key] || key;
     el.stage.appendChild(d);
     setTimeout(function () { d.remove(); }, 1100);
   }
@@ -216,7 +234,7 @@
     if (over) return;
     over = true;
     var top = 0;
-    Composite.allBodies(world).forEach(function (b) { if (b.tier !== undefined) top = Math.max(top, b.tier); });
+    MatterComposite.allBodies(world).forEach(function (b) { if (b.tier !== undefined) top = Math.max(top, b.tier); });
     el.finalScore.textContent = score;
     el.topAnimal.textContent = TIERS[top].name;
     el.overTitle.textContent = score >= best && score > 0 ? 'НОВЫЙ РЕКОРД! 🎉' : 'Капибары переполнили коробку! 😱';
@@ -227,20 +245,36 @@
   }
 
   function loop(ts) {
+    requestAnimationFrame(loop);
     if (!lastTs) lastTs = ts;
     var dt = Math.min(ts - lastTs, 50);
     lastTs = ts;
+
+    if (UI.screen() !== 'game' || !started) return;
+
+    if (Settings.get('showFps')) {
+      frames++;
+      if (ts - fpsTime > 1000) {
+        el.fps.textContent = Math.round(frames * 1000 / (ts - fpsTime));
+        frames = 0;
+        fpsTime = ts;
+      }
+    }
+
+    if (Settings.get('fps') === 30 && ts - lastRender < 30) return;
+    lastRender = ts;
+
     if (!over) {
-      Engine.update(engine, dt);
+      MatterEngine.update(engine, dt);
       checkOver(ts);
     }
     stepEffects(dt / 16.7);
     draw(ts);
-    requestAnimationFrame(loop);
   }
 
   function stepEffects(k) {
-    for (var i = particles.length - 1; i >= 0; i--) {
+    var i;
+    for (i = particles.length - 1; i >= 0; i--) {
       var p = particles[i];
       p.x += p.vx * k;
       p.y += p.vy * k;
@@ -265,7 +299,7 @@
 
   function checkOver(ts) {
     var danger = false;
-    Composite.allBodies(world).forEach(function (b) {
+    MatterComposite.allBodies(world).forEach(function (b) {
       if (b.tier === undefined || b.isStatic) return;
       if (b.position.y - TIERS[b.tier].r < DANGER_Y && ts - b.createdAt > 2000) danger = true;
     });
@@ -273,7 +307,7 @@
     if (overTimer > 1300) gameOver();
   }
 
-  function drawSprite(b, ts) {
+  function drawSprite(b) {
     var t = TIERS[b.tier];
     var sq = b.squash || 0;
     if (sq > 0) b.squash = Math.max(0, sq - 0.08);
@@ -304,9 +338,9 @@
     ctx.stroke();
     ctx.setLineDash([]);
 
-    Composite.allBodies(world).forEach(function (b) {
+    MatterComposite.allBodies(world).forEach(function (b) {
       if (b.tier === undefined || b.merged) return;
-      drawSprite(b, ts);
+      drawSprite(b);
     });
 
     rings.forEach(function (rg) {
@@ -368,7 +402,7 @@
   canvas.addEventListener('pointerdown', function (e) { dropX = pointerX(e); });
   canvas.addEventListener('pointerup', function (e) { dropX = pointerX(e); drop(); });
   document.addEventListener('keydown', function (e) {
-    if (over) return;
+    if (over || UI.screen() !== 'game') return;
     if (e.code === 'ArrowLeft') dropX = Math.max(20, dropX - 18);
     if (e.code === 'ArrowRight') dropX = Math.min(W - 20, dropX + 18);
     if (e.code === 'Space' || e.code === 'ArrowDown') { e.preventDefault(); drop(); }
@@ -377,7 +411,7 @@
   // Шаринг
   function share() {
     var top = 0;
-    Composite.allBodies(world).forEach(function (b) { if (b.tier !== undefined) top = Math.max(top, b.tier); });
+    MatterComposite.allBodies(world).forEach(function (b) { if (b.tier !== undefined) top = Math.max(top, b.tier); });
     var url = location.href.split('#')[0];
     var text = '🦫 Я вырастил ' + TIERS[top].name + ' и набрал ' + score +
       ' очков в «Сливай капибар»! Побей меня 👉 ' + url;
@@ -432,15 +466,45 @@
   });
 
   el.mute.addEventListener('click', function () {
-    Sfx.toggleMute();
+    var on = !(Settings.get('sfx') || Settings.get('music'));
+    Settings.set('sfx', on);
+    Settings.set('music', on);
+    Sfx.setMusic(on && UI.screen() === 'game');
     updateMuteIcon();
+    Sfx.play('click');
+  });
+  el.back.addEventListener('click', function () {
+    Sfx.play('click');
+    started = false;
+    UI.show('menu');
+  });
+  el.toMenu.addEventListener('click', function () {
+    Sfx.play('click');
+    started = false;
+    UI.show('menu');
   });
   el.share.addEventListener('click', function () { Sfx.play('click'); share(); });
   el.share2.addEventListener('click', function () { Sfx.play('click'); share(); });
-  el.restart.addEventListener('click', function () { Sfx.play('click'); init(); });
-  el.restart2.addEventListener('click', function () { Sfx.play('click'); init(); });
+  el.restart.addEventListener('click', function () { Sfx.play('click'); init(); started = true; });
+  el.restart2.addEventListener('click', function () { Sfx.play('click'); init(); started = true; });
   el.lbBtn.addEventListener('click', showLeaderboard);
   el.lbClose.addEventListener('click', function () { Sfx.play('click'); el.lbModal.classList.add('hidden'); });
 
-  init();
+  window.Game = {
+    start: function () {
+      init();
+      started = true;
+    },
+    showLeaderboard: showLeaderboard,
+    debug: {
+      drop: drop,
+      state: function () {
+        return {
+          score: score, over: over, started: started,
+          bodies: MatterComposite.allBodies(world).filter(function (b) { return b.tier !== undefined; }).length,
+          particles: particles.length, combo: comboCount
+        };
+      }
+    }
+  };
 })();

@@ -7,31 +7,56 @@
 <meta property="og:title" content="Сливай капибар 🦫">
 <meta property="og:description" content="Капай капибар, сливай одинаковых, вырасти КИТИБАРУ. Побей мой рекорд!">
 <link rel="stylesheet" href="css/style.css">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🦫</text></svg>">
+<link rel="icon" href="icon-512.png">
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <h1>🦫 Сливай капибар</h1>
-    <div class="scores">
-      <div class="score-box"><span>ОЧКИ</span><b id="score">0</b></div>
-      <div class="score-box"><span>РЕКОРД</span><b id="best">0</b></div>
+
+<!-- ЭКРАН ЗАГРУЗКИ -->
+<div id="screenLoading" class="screen active">
+  <img id="loadLogo" alt="🦫">
+  <h1>Сливай капибар</h1>
+  <div class="loadbar"><div id="loadFill"></div></div>
+  <p id="loadText" class="status">Нагружаем капибар…</p>
+</div>
+
+<!-- ГЛАВНОЕ МЕНЮ -->
+<div id="screenMenu" class="screen">
+  <img id="menuLogo" alt="🦫">
+  <h1 class="menu-title">🦫 Сливай капибар</h1>
+  <p class="menu-sub">сливай одинаковых — вырасти КИТИБАРУ</p>
+  <div class="menu-best">Рекорд: <b id="menuBest">0</b></div>
+  <button id="playBtn" class="primary big">▶ Играть</button>
+  <button id="menuLbBtn">🏆 Лидерборд</button>
+  <button id="settingsBtn">⚙ Настройки</button>
+</div>
+
+<!-- ИГРА -->
+<div id="screenGame" class="screen">
+  <div class="wrap">
+    <header>
+      <button id="backBtn" aria-label="Меню">☰</button>
+      <div class="scores">
+        <div class="score-box"><span>ОЧКИ</span><b id="score">0</b></div>
+        <div class="score-box"><span>РЕКОРД</span><b id="best">0</b></div>
+      </div>
+      <button id="muteBtn" aria-label="Звук">🔊</button>
+    </header>
+
+    <div class="stage" id="stage">
+      <canvas id="game" width="400" height="620"></canvas>
+      <div id="nextBox"><span>дальше</span><img id="nextImg" alt="дальше"></div>
+      <div id="fpsCounter" class="hidden">60</div>
+      <button id="restartBtn" class="hidden">🔁 Ещё раз</button>
     </div>
-  </header>
 
-  <div class="stage" id="stage">
-    <canvas id="game" width="400" height="620"></canvas>
-    <div id="nextBox"><span>дальше</span><img id="nextImg" alt="дальше"></div>
-    <button id="muteBtn" aria-label="Звук">🔊</button>
-    <button id="restartBtn" class="hidden">🔁 Ещё раз</button>
-  </div>
-
-  <div class="actions">
-    <button id="shareBtn">📢 Похвастаться</button>
-    <button id="lbBtn">🏆 Лидерборд</button>
+    <div class="actions">
+      <button id="shareBtn">📢 Похвастаться</button>
+      <button id="lbBtn">🏆 Лидерборд</button>
+    </div>
   </div>
 </div>
 
+<!-- КОНЕЦ ИГРЫ -->
 <div id="gameOver" class="modal hidden">
   <div class="modal-card">
     <h2 id="overTitle">Капибары переполнили коробку! 😱</h2>
@@ -43,10 +68,12 @@
       <button id="shareBtn2">📢 Похвастаться</button>
       <button id="restartBtn2">🔁 Ещё раз</button>
     </div>
+    <button id="toMenuBtn">🏠 В меню</button>
     <p id="submitStatus" class="status"></p>
   </div>
 </div>
 
+<!-- ЛИДЕРБОРД -->
 <div id="leaderboard" class="modal hidden">
   <div class="modal-card">
     <h2>🏆 Лидерборд</h2>
@@ -56,12 +83,29 @@
   </div>
 </div>
 
+<!-- НАСТРОЙКИ -->
+<div id="settings" class="modal hidden">
+  <div class="modal-card">
+    <h2>⚙ Настройки</h2>
+    <div class="set-row"><span>🔊 Звуки и голос</span><button id="setSfx" class="toggle"></button></div>
+    <div class="set-row"><span>🎵 Музыка</span><button id="setMusic" class="toggle"></button></div>
+    <div class="set-row"><span>🎨 Графика</span><button id="setGfx" class="toggle"></button></div>
+    <div class="set-row"><span>📺 FPS</span><button id="setFps" class="toggle"></button></div>
+    <div class="set-row"><span>📈 Счётчик FPS</span><button id="setFpsShow" class="toggle"></button></div>
+    <button id="settingsClose" class="primary">Готово</button>
+    <p class="status">Графика «Эконом» — без частиц и тряски, для слабых телефонов</p>
+  </div>
+</div>
+
 <script src="js/matter.min.js"></script>
 <script src="js/sprites.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/voice.js"></script>
 <script src="js/config.js"></script>
 <script src="js/leaderboard.js"></script>
+<script src="js/settings.js"></script>
+<script src="js/settings-ui.js"></script>
+<script src="js/ui.js"></script>
 <script src="js/game.js"></script>
 </body>
 </html>

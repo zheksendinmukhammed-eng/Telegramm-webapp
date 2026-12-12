@@ -12,45 +12,80 @@
     punch: 'audio/sfx/punch.ogg',
     record: 'audio/sfx/record.ogg'
   };
-  var MUSIC = 'audio/music/running-happy.ogg';
-  var MUSIC_VOLUME = 0.35;
+  var MUSIC = 'audio/music/whimsical-walk.ogg';
+  var MUSIC_VOLUME = 0.25;
 
-  var muted = localStorage.getItem('capybara_muted') === '1';
   var music = null;
-  var unlocked = false;
+  var started = false;
 
-  function initMusic() {
-    if (music) return;
-    music = new Audio(MUSIC);
+  function make(src) {
+    var a = new Audio(src);
+    a.preload = 'auto';
+    return a;
+  }
+
+  // Предзагрузка для экрана загрузки: cb(готово, всего)
+  function preload(cb) {
+    var names = Object.keys(SFX);
+    var total = names.length + 1;
+    var done = 0;
+    var finished = false;
+
+    function tick() {
+      done++;
+      cb(done, total);
+      if (done >= total && !finished) {
+        finished = true;
+        setTimeout(function () { window.__assetsReady = true; }, 150);
+      }
+    }
+
+    names.forEach(function (n) {
+      var a = make(SFX[n]);
+      var ok = false;
+      function once() { if (!ok) { ok = true; tick(); } }
+      a.addEventListener('canplaythrough', once);
+      a.addEventListener('error', once);
+      a.load();
+      setTimeout(once, 1200);
+    });
+
+    var m = make(MUSIC);
+    var mok = false;
+    function monce() { if (!mok) { mok = true; tick(); } }
+    m.addEventListener('canplaythrough', monce);
+    m.addEventListener('error', monce);
+    m.load();
+    setTimeout(monce, 1200);
+
+    music = m;
     music.loop = true;
     music.volume = MUSIC_VOLUME;
   }
 
-  function unlock() {
-    if (unlocked) return;
-    unlocked = true;
-    initMusic();
-    if (!muted) music.play().catch(function () {});
-  }
-
-  document.addEventListener('pointerdown', unlock, { once: false });
-  document.addEventListener('keydown', unlock, { once: false });
+  document.addEventListener('pointerdown', function () {
+    if (started || !music) return;
+    started = true;
+    if (Settings.get('music')) music.play().catch(function () {});
+  }, { once: false });
 
   window.Sfx = {
-    get muted() { return muted; },
+    preload: preload,
 
-    toggleMute: function () {
-      muted = !muted;
-      localStorage.setItem('capybara_muted', muted ? '1' : '0');
-      if (music) {
-        if (muted) music.pause();
-        else music.play().catch(function () {});
-      }
-      return muted;
+    startMusic: function () {
+      if (!music) return;
+      started = true;
+      if (Settings.get('music')) music.play().catch(function () {});
+    },
+
+    setMusic: function (on) {
+      if (!music) return;
+      if (on) { started = true; music.play().catch(function () {}); }
+      else music.pause();
     },
 
     play: function (name, opts) {
-      if (muted || !SFX[name]) return;
+      if (!Settings.get('sfx') || !SFX[name]) return;
       opts = opts || {};
       var a = new Audio(SFX[name]);
       a.volume = opts.vol === undefined ? 0.8 : opts.vol;
@@ -58,13 +93,11 @@
       a.play().catch(function () {});
     },
 
-    // Приземление капибары об кучу — тем глуше, чем крупнее зверь
     land: function (tier) {
       this.play('drop', { vol: 0.7 });
       if (tier >= 3) this.play('thud', { vol: 0.5, rate: 1.2 - tier * 0.06 });
     },
 
-    // Слияние — лёгкий поп + колокольчик, чем выше зверь, тем ниже тон
     merge: function (tier) {
       this.play('pluck', { vol: 0.75, rate: 1.35 - tier * 0.09 });
       if (tier >= 4) this.play('glass', { vol: 0.45 });
