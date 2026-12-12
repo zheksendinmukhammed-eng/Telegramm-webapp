@@ -58,6 +58,29 @@ const server = http.createServer((req, res) => {
   await new Promise((r) => setTimeout(r, 2000));
   const state = await page.evaluate('window.Game.debug.state()');
   console.log('state после 6 бросков:', JSON.stringify(state));
+
+  // Регрессия: звери должны БЫТЬ ВИДНЫ на канвасе после слияний
+  // (посчитать сэмплы пикселей в цветах тел зверей)
+  const visible = await page.evaluate(() => {
+    const c = document.getElementById('game');
+    const g = c.getContext('2d');
+    const d = g.getImageData(0, 0, c.width, c.height).data;
+    const tiers = [[154,167,176],[230,189,125],[246,223,228],[164,112,63],[176,106,60],[158,134,184],[184,188,192],[141,100,72],[92,159,212]];
+    let hits = 0;
+    for (let i = 0; i < d.length; i += 16) {
+      for (let t = 0; t < tiers.length; t++) {
+        if (Math.abs(d[i] - tiers[t][0]) < 26 && Math.abs(d[i+1] - tiers[t][1]) < 26 && Math.abs(d[i+2] - tiers[t][2]) < 26) { hits++; break; }
+      }
+    }
+    return hits;
+  });
+  console.log('пикселей зверей на поле:', visible);
+  if (visible < 30) {
+    console.error('FAIL: звери невидимы после слияний (' + visible + ' пикселей)');
+    await browser.close(); server.close();
+    process.exit(1);
+  }
+  console.log('OK: звери видны после слияний');
   await page.screenshot({ path: path.join(os.tmpdir(), 'shot-game-drops.png') });
 
   // проверка паузы звука при "сворачивании"

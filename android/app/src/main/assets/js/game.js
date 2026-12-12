@@ -186,7 +186,7 @@
         });
         nb.tier = newTier;
         nb.createdAt = Date.now();
-        nb.bornAt = now;
+        nb.bornAt = performance.now();
         MatterWorld.add(world, nb);
         if (newTier > maxTier) {
           maxTier = newTier;
@@ -361,17 +361,17 @@
     if (overTimer > 1300) gameOver();
   }
 
-  // Пружинный squash при рождении: 0..400мс с затухающим колебанием
-  function springScale(b, ts) {
-    var t = b.bornAt ? ts - b.bornAt : 9999;
-    if (t > 420 || !b.bornAt) return 1;
+  // Пружинный squash при рождении: 0..420мс с затухающим колебанием
+  function springScale(b) {
+    var t = b.bornAt ? performance.now() - b.bornAt : 9999;
+    if (t <= 0 || t > 420) return 1;
     var p = t / 420;
     return 1 + 0.32 * Math.sin(p * Math.PI * 2.6) * (1 - p);
   }
 
-  function drawSprite(b, ts) {
+  function drawSprite(b) {
     var t = TIERS[b.tier];
-    var sc = springScale(b, ts);
+    var sc = springScale(b);
     var size = t.r * 3.2;
     ctx.save();
     ctx.translate(b.position.x, b.position.y);
@@ -400,7 +400,7 @@
 
     MatterComposite.allBodies(world).forEach(function (b) {
       if (b.tier === undefined || b.merged) return;
-      drawSprite(b, ts);
+      drawSprite(b);
     });
 
     poofs.forEach(function (pf) {
