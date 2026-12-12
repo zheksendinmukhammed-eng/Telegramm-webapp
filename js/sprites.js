@@ -38,6 +38,8 @@
   }
 
   function body(g, color, rx, ry, dy) {
+    rx = rx || R;
+    ry = ry || R;
     var grad = g.createRadialGradient(C - 12, C - 14 + (dy || 0), 6, C, C, Math.max(rx, ry) + 8);
     grad.addColorStop(0, shade(color, 18));
     grad.addColorStop(0.65, color);
@@ -403,7 +405,14 @@
       cv.width = ART;
       cv.height = ART;
       var g = cv.getContext('2d');
-      (painters[names[tier]] || painters.capybara)(g);
+      try {
+        (painters[names[tier]] || painters.capybara)(g);
+      } catch (e) {
+        // Спрайт не нарисовался — рисуем простую каплю, игра не должна слепнуть
+        body(g, TIERS_FALLBACK[tier] || '#a4703f');
+        eye(g, C - 14, C - 8);
+        eye(g, C + 14, C - 8);
+      }
       cache[tier] = cv;
       return cv;
     },
@@ -412,4 +421,6 @@
       return this.get(tier).toDataURL();
     }
   };
+
+  var TIERS_FALLBACK = ['#9aa7b0', '#e6bd7d', '#f6dfe4', '#a4703f', '#b06a3c', '#9e86b8', '#b8bcc0', '#8d6448', '#5c9fd4'];
 })();

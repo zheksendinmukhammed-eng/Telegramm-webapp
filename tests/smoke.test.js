@@ -106,9 +106,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   for (let i = 0; i < 40 && win.UI.screen() !== 'menu'; i++) await sleep(100);
   check('после загрузки показано меню', win.UI.screen() === 'menu');
   check('полоса загрузки заполнилась', doc.getElementById('loadFill').style.width === '100%');
-  check('музыка whimsical-walk предзагружена', audioLog.some((s) => s.includes('whimsical-walk')));
-  check('спокойная музыка подключена в audio.js', fs.readFileSync(path.join(REPO, 'js/audio.js'), 'utf8').includes('whimsical-walk'));
-  check('старая весёлая музыка удалена', !fs.existsSync(path.join(REPO, 'audio/music/running-happy.ogg')));
+  check('спокойная музыка a-slow-day предзагружена', audioLog.some((s) => s.includes('a-slow-day')));
+  check('спокойная музыка подключена в audio.js', fs.readFileSync(path.join(REPO, 'js/audio.js'), 'utf8').includes('a-slow-day'));
+  check('старая весёлая музыка удалена', !fs.existsSync(path.join(REPO, 'audio/music/running-happy.ogg')) && !fs.existsSync(path.join(REPO, 'audio/music/whimsical-walk.ogg')));
 
   // 2. Меню → игра
   check('рекорд в меню = 0', doc.getElementById('menuBest').textContent === '0');

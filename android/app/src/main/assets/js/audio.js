@@ -12,8 +12,8 @@
     punch: 'audio/sfx/punch.ogg',
     record: 'audio/sfx/record.ogg'
   };
-  var MUSIC = 'audio/music/whimsical-walk.ogg';
-  var MUSIC_VOLUME = 0.25;
+  var MUSIC = 'audio/music/a-slow-day.mp3';
+  var MUSIC_VOLUME = 0.2;
 
   var music = null;
   var started = false;
@@ -68,6 +68,22 @@
     started = true;
     if (Settings.get('music')) music.play().catch(function () {});
   }, { once: false });
+
+  // Сворачивание/вкладка в фоне — музыка затихает
+  document.addEventListener('visibilitychange', function () {
+    setAppBackground(document.hidden);
+  });
+
+  function setAppBackground(bg) {
+    if (!music) return;
+    if (bg) {
+      music.pause();
+      if (window.speechSynthesis) speechSynthesis.cancel();
+    } else if (Settings.get('music') && started) {
+      music.play().catch(function () {});
+    }
+  }
+  window.__setAppBackground = setAppBackground;
 
   window.Sfx = {
     preload: preload,
