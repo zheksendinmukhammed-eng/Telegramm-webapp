@@ -40,4 +40,12 @@
 
 ## Стек
 
-Ванильный JS + [matter-js](https://github.com/liabru/matter-js) с CDN, эмодзи вместо спрайтов. Никакого билда.
+Ванильный JS + [matter-js](https://github.com/liabru/matter-js) (вшит локально). Спрайты нарисованы кодом (canvas, без картинок). Никакого билда.
+
+## Ассеты и лицензии
+
+Всё свободное, указание авторства не требуется:
+
+- Звуки — [Kenney](https://kenney.nl) (Interface Sounds, Impact Sounds), **CC0**: `audio/sfx/*`
+- Фоновая музыка — «Running Happy» с [OpenGameArt](https://opengameart.org), **CC0**: `audio/music/running-happy.ogg`
+- Резервные голоса («Amazing!», «Super!»…) сгенерированы [espeak-ng](https://github.com/espeak-ng/espeak-ng) (**GPL**, только генерация, сами WAV свободны); на устройствах с TTS используется системный мужской голос: `audio/voice/*`

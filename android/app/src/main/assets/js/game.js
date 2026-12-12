@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  var { Engine, World, Bodies, Body, Events, Composite } = Matter;
+  var { Engine, World, Bodies, Events, Composite } = Matter;
 
   var W = 400, H = 620;
   var WALL = 12;
@@ -9,27 +9,33 @@
   var DROP_COOLDOWN = 550;
 
   var TIERS = [
-    { emoji: '🐁', name: 'Мокрая крыса',       r: 13, color: '#b0bec5' },
-    { emoji: '🐹', name: 'Хомяк-фрилансер',    r: 18, color: '#e6b980' },
-    { emoji: '🐰', name: 'Пухляш',             r: 24, color: '#f0c4cb' },
-    { emoji: '🦫', name: 'КАПИБАРА',           r: 31, color: '#a4703f' },
-    { emoji: '🐷', name: 'ЖИРНАЯ КАПИБАРА',    r: 39, color: '#e39fb0' },
-    { emoji: '🦛', name: 'ГИППОКАПИБАРА',      r: 48, color: '#9e8bb0' },
-    { emoji: '🐘', name: 'СЛОНОКАПИБАРА',      r: 58, color: '#b8b8b8' },
-    { emoji: '🦣', name: 'МАМОНТИБАРА',        r: 68, color: '#8d6e63' },
-    { emoji: '🐋', name: 'КИТИБАРА',           r: 80, color: '#5c97bf' }
+    { name: 'Мокрая крыса',      r: 13, color: '#9aa7b0' },
+    { name: 'Хомяк-фрилансер',   r: 18, color: '#e6bd7d' },
+    { name: 'Пухляш',            r: 24, color: '#f6dfe4' },
+    { name: 'КАПИБАРА',          r: 31, color: '#a4703f' },
+    { name: 'ЖИРНАЯ КАПИБАРА',   r: 39, color: '#b06a3c' },
+    { name: 'ГИППОКАПИБАРА',     r: 48, color: '#9e86b8' },
+    { name: 'СЛОНОКАПИБАРА',     r: 58, color: '#b8bcc0' },
+    { name: 'МАМОНТИБАРА',       r: 68, color: '#8d6448' },
+    { name: 'КИТИБАРА',          r: 80, color: '#5c9fd4' }
   ];
+
+  // Блок-Бласт стайл: за размер нового зверя и за комбо
+  var TIER_WORDS = { 4: 'great', 5: 'super', 6: 'amazing', 7: 'incredible', 8: 'unbelievable', 9: 'legendary' };
+  var COMBO_WORDS = ['nice', 'great', 'super', 'amazing', 'incredible', 'unbelievable', 'legendary'];
 
   var canvas = document.getElementById('game');
   var ctx = canvas.getContext('2d');
 
-  var engine, world, score, best, over, dropping, dropX, nextTier, aimBody;
-  var overTimer = 0, lastDrop = 0, spawnedId = 0, lastTs = 0;
+  var engine, world, score, best, over, dropX, nextTier;
+  var overTimer = 0, lastDrop = 0, lastTs = 0, recordShown = false;
+  var particles = [], rings = [], floaters = [], shake = 0;
+  var comboCount = 0, comboTime = 0;
 
   var el = {
     score: document.getElementById('score'),
     best: document.getElementById('best'),
-    next: document.getElementById('nextEmoji'),
+    next: document.getElementById('nextImg'),
     over: document.getElementById('gameOver'),
     finalScore: document.getElementById('finalScore'),
     topAnimal: document.getElementById('topAnimal'),
@@ -45,12 +51,15 @@
     lbSource: document.getElementById('lbSource'),
     lbClose: document.getElementById('lbClose'),
     nameInput: document.getElementById('nameInput'),
-    submitScore: document.getElementById('submitScore')
+    submitScore: document.getElementById('submitScore'),
+    mute: document.getElementById('muteBtn'),
+    stage: document.getElementById('stage')
   };
 
   best = parseInt(localStorage.getItem('capybara_best') || '0', 10);
   el.best.textContent = best;
   el.nameInput.value = localStorage.getItem('capybara_name') || '';
+  updateMuteIcon();
 
   function randomTier() {
     var roll = Math.random();
@@ -62,15 +71,21 @@
 
   function spawnAim() {
     nextTier = randomTier();
-    el.next.textContent = TIERS[nextTier].emoji;
+    el.next.src = Sprites.dataUrl(nextTier);
+  }
+
+  function updateMuteIcon() {
+    el.mute.textContent = Sfx.muted ? '🔇' : '🔊';
   }
 
   function init() {
     engine = Engine.create();
     engine.gravity.y = 1.1;
     world = engine.world;
-    score = 0; over = false; dropping = false; overTimer = 0; lastDrop = 0;
+    score = 0; over = false; overTimer = 0; lastDrop = 0;
     dropX = W / 2;
+    particles = []; rings = []; floaters = []; shake = 0;
+    comboCount = 0; comboTime = 0; recordShown = false;
     el.score.textContent = '0';
     el.over.classList.add('hidden');
     el.restart.classList.add('hidden');
@@ -86,8 +101,6 @@
       Bodies.rectangle(W - WALL / 2, H / 2, WALL, H, opts)
     ]);
 
-    aimBody = null;
-    spawnAim();
     Events.off(engine, 'collisionStart');
     Events.on(engine, 'collisionStart', onCollide);
     lastTs = 0;
@@ -95,7 +108,7 @@
   }
 
   function drop() {
-    if (over || dropping || Date.now() - lastDrop < DROP_COOLDOWN) return;
+    if (over || Date.now() - lastDrop < DROP_COOLDOWN) return;
     var t = TIERS[nextTier];
     var x = Math.max(WALL + t.r, Math.min(W - WALL - t.r, dropX));
     var body = Bodies.circle(x, DANGER_Y + t.r - 10, t.r, {
@@ -106,8 +119,9 @@
     });
     body.tier = nextTier;
     body.createdAt = Date.now();
-    body.plugin = { id: ++spawnedId };
+    body.squash = 0;
     World.add(world, body);
+    Sfx.land(nextTier);
     lastDrop = Date.now();
     spawnAim();
   }
@@ -124,21 +138,63 @@
       World.remove(world, a);
       World.remove(world, b);
       addScore(t + 1);
-      pop(t);
-      if (t + 1 < TIERS.length) {
-        var nt = TIERS[t + 1];
+      burst(mx, my, t + 1, t + 1);
+      Sfx.merge(t);
+      var now = Date.now();
+      comboCount = now - comboTime < 1800 ? comboCount + 1 : 1;
+      comboTime = now;
+
+      var newTier = t + 1;
+      if (newTier < TIERS.length) {
+        var nt = TIERS[newTier];
         var nb = Bodies.circle(mx, my, nt.r, {
           restitution: 0.25, friction: 0.35, frictionStatic: 0.6, density: 0.0012
         });
-        nb.tier = t + 1;
+        nb.tier = newTier;
         nb.createdAt = Date.now();
+        nb.squash = 1;
         World.add(world, nb);
       } else {
-        // Две КИТИБАРЫ = легенда
         addScore(50);
         toast('🐋🐋 ДВЕ КИТИБАРЫ! ЛЕГЕНДА! +50 🐋🐋');
       }
+
+      var word = null;
+      if (TIER_WORDS[newTier]) word = TIER_WORDS[newTier];
+      if (comboCount >= 2) word = COMBO_WORDS[Math.min(comboCount - 1, COMBO_WORDS.length - 1)];
+      if (word) {
+        bigWord(word);
+        Voice.say(word);
+      }
+      if (newTier >= 6) shake = Math.min(shake + 8, 14);
     });
+  }
+
+  function burst(x, y, n, tier) {
+    var color = TIERS[Math.min(tier, TIERS.length - 1)].color;
+    var count = 10 + tier * 2;
+    for (var i = 0; i < count; i++) {
+      var ang = Math.random() * Math.PI * 2;
+      var sp = 2 + Math.random() * (3 + tier * 0.5);
+      particles.push({
+        x: x, y: y,
+        vx: Math.cos(ang) * sp,
+        vy: Math.sin(ang) * sp - 2,
+        r: 2 + Math.random() * 4,
+        life: 1,
+        color: Math.random() < 0.75 ? color : '#ffffff'
+      });
+    }
+    rings.push({ x: x, y: y, r: TIERS[Math.min(tier, TIERS.length - 1)].r * 0.6, life: 1, tier: tier });
+    floaters.push({ x: x, y: y - 10, text: '+' + (tier + (tier >= TIERS.length - 1 ? 50 : 0)), life: 1, tier: tier });
+  }
+
+  function bigWord(key) {
+    var d = document.createElement('div');
+    d.className = 'bigword';
+    d.textContent = { nice: 'NICE!', great: 'GREAT!', super: 'SUPER!', amazing: 'AMAZING!', incredible: 'INCREDIBLE!', unbelievable: 'UNBELIEVABLE!', legendary: 'LEGENDARY!' }[key] || key;
+    el.stage.appendChild(d);
+    setTimeout(function () { d.remove(); }, 1100);
   }
 
   function addScore(n) {
@@ -148,20 +204,12 @@
       best = score;
       localStorage.setItem('capybara_best', best);
       el.best.textContent = best;
+      if (!recordShown && score > 0) {
+        recordShown = true;
+        Sfx.play('record', { vol: 0.7 });
+        bigWord('NEW RECORD! 🏆');
+      }
     }
-  }
-
-  function pop(tier) {
-    try {
-      var ac = pop.ac || (pop.ac = new (window.AudioContext || window.webkitAudioContext)());
-      var o = ac.createOscillator(), g = ac.createGain();
-      o.type = 'sine';
-      o.frequency.value = 240 + tier * 70;
-      g.gain.setValueAtTime(0.18, ac.currentTime);
-      g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.18);
-      o.connect(g); g.connect(ac.destination);
-      o.start(); o.stop(ac.currentTime + 0.2);
-    } catch (e) {}
   }
 
   function gameOver() {
@@ -170,9 +218,12 @@
     var top = 0;
     Composite.allBodies(world).forEach(function (b) { if (b.tier !== undefined) top = Math.max(top, b.tier); });
     el.finalScore.textContent = score;
-    el.topAnimal.textContent = TIERS[top].emoji + ' ' + TIERS[top].name;
+    el.topAnimal.textContent = TIERS[top].name;
     el.overTitle.textContent = score >= best && score > 0 ? 'НОВЫЙ РЕКОРД! 🎉' : 'Капибары переполнили коробку! 😱';
     el.over.classList.remove('hidden');
+    Sfx.play('punch', { vol: 0.8 });
+    Sfx.play('error', { vol: 0.6, rate: 0.8 });
+    Voice.say('gameover', true);
   }
 
   function loop(ts) {
@@ -183,8 +234,33 @@
       Engine.update(engine, dt);
       checkOver(ts);
     }
+    stepEffects(dt / 16.7);
     draw(ts);
-    if (!over || !el.over.classList.contains('hidden')) requestAnimationFrame(loop);
+    requestAnimationFrame(loop);
+  }
+
+  function stepEffects(k) {
+    for (var i = particles.length - 1; i >= 0; i--) {
+      var p = particles[i];
+      p.x += p.vx * k;
+      p.y += p.vy * k;
+      p.vy += 0.25 * k;
+      p.life -= 0.03 * k;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+    for (i = rings.length - 1; i >= 0; i--) {
+      var rg = rings[i];
+      rg.r += (2 + rg.tier * 0.8) * k;
+      rg.life -= 0.05 * k;
+      if (rg.life <= 0) rings.splice(i, 1);
+    }
+    for (i = floaters.length - 1; i >= 0; i--) {
+      var f = floaters[i];
+      f.y -= 1.2 * k;
+      f.life -= 0.018 * k;
+      if (f.life <= 0) floaters.splice(i, 1);
+    }
+    shake = Math.max(0, shake - 0.6 * k);
   }
 
   function checkOver(ts) {
@@ -197,8 +273,26 @@
     if (overTimer > 1300) gameOver();
   }
 
+  function drawSprite(b, ts) {
+    var t = TIERS[b.tier];
+    var sq = b.squash || 0;
+    if (sq > 0) b.squash = Math.max(0, sq - 0.08);
+    var sx = 1 + sq * 0.25, sy = 1 - sq * 0.2;
+    var size = t.r * 3.2;
+    ctx.save();
+    ctx.translate(b.position.x, b.position.y);
+    ctx.rotate(b.angle);
+    ctx.scale(sx, sy);
+    ctx.drawImage(Sprites.get(b.tier), -size / 2, -size / 2, size, size);
+    ctx.restore();
+  }
+
   function draw(ts) {
-    ctx.clearRect(0, 0, W, H);
+    ctx.save();
+    if (shake > 0) {
+      ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+    }
+    ctx.clearRect(-20, -20, W + 40, H + 40);
 
     var warn = overTimer > 0 && Math.floor(ts / 150) % 2 === 0;
     ctx.strokeStyle = warn ? 'rgba(229,57,53,0.9)' : 'rgba(0,0,0,0.18)';
@@ -212,34 +306,49 @@
 
     Composite.allBodies(world).forEach(function (b) {
       if (b.tier === undefined || b.merged) return;
-      var t = TIERS[b.tier];
+      drawSprite(b, ts);
+    });
+
+    rings.forEach(function (rg) {
+      ctx.globalAlpha = rg.life * 0.8;
       ctx.beginPath();
-      ctx.arc(b.position.x, b.position.y, t.r, 0, Math.PI * 2);
-      ctx.fillStyle = t.color;
-      ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+      ctx.arc(rg.x, rg.y, rg.r, 0, Math.PI * 2);
+      ctx.lineWidth = 3 + rg.tier * 0.5;
+      ctx.strokeStyle = TIERS[Math.min(rg.tier, TIERS.length - 1)].color;
       ctx.stroke();
-      ctx.font = Math.round(t.r * 1.35) + 'px serif';
+      ctx.globalAlpha = 1;
+    });
+
+    particles.forEach(function (p) {
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r * p.life, 0, Math.PI * 2);
+      ctx.fillStyle = p.color;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    });
+
+    floaters.forEach(function (f) {
+      ctx.globalAlpha = Math.max(0, Math.min(1, f.life * 1.6));
+      ctx.font = 'bold ' + (16 + f.tier * 1.5) + 'px "Segoe UI", sans-serif';
       ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(t.emoji, b.position.x, b.position.y + t.r * 0.06);
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+      ctx.strokeText(f.text, f.x, f.y);
+      ctx.fillStyle = '#fff';
+      ctx.fillText(f.text, f.x, f.y);
+      ctx.globalAlpha = 1;
     });
 
     if (!over) {
       var at = TIERS[nextTier];
       var ax = Math.max(WALL + at.r, Math.min(W - WALL - at.r, dropX));
       ctx.globalAlpha = 0.55;
-      ctx.beginPath();
-      ctx.arc(ax, DANGER_Y + at.r - 10, at.r, 0, Math.PI * 2);
-      ctx.fillStyle = at.color;
-      ctx.fill();
-      ctx.font = Math.round(at.r * 1.35) + 'px serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(at.emoji, ax, DANGER_Y + at.r - 4);
+      var size = at.r * 3.2;
+      ctx.drawImage(Sprites.get(nextTier), ax - size / 2, DANGER_Y + at.r - 10 - size / 2, size, size);
       ctx.globalAlpha = 1;
     }
+    ctx.restore();
   }
 
   function toast(msg) {
@@ -250,7 +359,7 @@
     setTimeout(function () { d.remove(); }, 2500);
   }
 
-  // Управление: движение — прицел, отпускание — бросок
+  // Управление
   function pointerX(e) {
     var rect = canvas.getBoundingClientRect();
     return (e.clientX - rect.left) * (W / rect.width);
@@ -270,7 +379,7 @@
     var top = 0;
     Composite.allBodies(world).forEach(function (b) { if (b.tier !== undefined) top = Math.max(top, b.tier); });
     var url = location.href.split('#')[0];
-    var text = '🦫 Я вырастил ' + TIERS[top].emoji + ' ' + TIERS[top].name + ' и набрал ' + score +
+    var text = '🦫 Я вырастил ' + TIERS[top].name + ' и набрал ' + score +
       ' очков в «Сливай капибар»! Побей меня 👉 ' + url;
     if (navigator.share) {
       navigator.share({ text: text }).catch(function () {});
@@ -281,6 +390,7 @@
 
   // Лидерборд
   function showLeaderboard() {
+    Sfx.play('click');
     el.lbModal.classList.remove('hidden');
     el.lbList.innerHTML = '<li class="empty">Загрузка…</li>';
     el.lbSource.textContent = Leaderboard.isRemote ? '' : 'Локальный рекорд этого устройства. Глобальный лидерборд включается в js/config.js';
@@ -305,6 +415,7 @@
   }
 
   el.submitScore.addEventListener('click', function () {
+    Sfx.play('click');
     var name = el.nameInput.value.trim();
     localStorage.setItem('capybara_name', name);
     el.submitScore.disabled = true;
@@ -320,12 +431,16 @@
     });
   });
 
-  el.share.addEventListener('click', share);
-  el.share2.addEventListener('click', share);
-  el.restart.addEventListener('click', init);
-  el.restart2.addEventListener('click', init);
+  el.mute.addEventListener('click', function () {
+    Sfx.toggleMute();
+    updateMuteIcon();
+  });
+  el.share.addEventListener('click', function () { Sfx.play('click'); share(); });
+  el.share2.addEventListener('click', function () { Sfx.play('click'); share(); });
+  el.restart.addEventListener('click', function () { Sfx.play('click'); init(); });
+  el.restart2.addEventListener('click', function () { Sfx.play('click'); init(); });
   el.lbBtn.addEventListener('click', showLeaderboard);
-  el.lbClose.addEventListener('click', function () { el.lbModal.classList.add('hidden'); });
+  el.lbClose.addEventListener('click', function () { Sfx.play('click'); el.lbModal.classList.add('hidden'); });
 
   init();
 })();
