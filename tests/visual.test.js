@@ -3,6 +3,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
 const puppeteer = require('puppeteer-core');
 
 const REPO = path.resolve(__dirname, '..');
@@ -35,14 +36,14 @@ const server = http.createServer((req, res) => {
 
   // ждём меню (прелод + failsafe)
   await page.waitForFunction("document.getElementById('screenMenu').classList.contains('active')", { timeout: 15000 });
-  await page.screenshot({ path: '/tmp/visTest/shot-menu.png' });
+  await page.screenshot({ path: path.join(os.tmpdir(), 'shot-menu.png') });
   console.log('OK: меню открылось');
 
   // старт игры
   await page.click('#playBtn');
   await page.waitForFunction("document.getElementById('screenGame').classList.contains('active')", { timeout: 5000 });
   await new Promise((r) => setTimeout(r, 1000));
-  await page.screenshot({ path: '/tmp/visTest/shot-game-empty.png' });
+  await page.screenshot({ path: path.join(os.tmpdir(), 'shot-game-empty.png') });
 
   // бросаем 6 капибар в разные места
   const canvas = await page.$('#game');
@@ -57,7 +58,7 @@ const server = http.createServer((req, res) => {
   await new Promise((r) => setTimeout(r, 2000));
   const state = await page.evaluate('window.Game.debug.state()');
   console.log('state после 6 бросков:', JSON.stringify(state));
-  await page.screenshot({ path: '/tmp/visTest/shot-game-drops.png' });
+  await page.screenshot({ path: path.join(os.tmpdir(), 'shot-game-drops.png') });
 
   // проверка паузы звука при "сворачивании"
   const wasPlaying = await page.evaluate(() => {
