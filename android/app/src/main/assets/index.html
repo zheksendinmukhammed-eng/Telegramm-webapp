@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Сливай капибар 🦫</title>
+<meta property="og:title" content="Сливай капибар 🦫">
+<meta property="og:description" content="Капай капибар, сливай одинаковых, вырасти КИТИБАРУ. Побей мой рекорд!">
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🦫</text></svg>">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🦫 Сливай капибар</h1>
+    <div class="scores">
+      <div class="score-box"><span>ОЧКИ</span><b id="score">0</b></div>
+      <div class="score-box"><span>РЕКОРД</span><b id="best">0</b></div>
+    </div>
+  </header>
+
+  <div class="stage">
+    <canvas id="game" width="400" height="620"></canvas>
+    <div id="nextBox"><span>дальше</span><b id="nextEmoji"></b></div>
+    <button id="restartBtn" class="hidden">🔁 Ещё раз</button>
+  </div>
+
+  <div class="actions">
+    <button id="shareBtn">📢 Похвастаться</button>
+    <button id="lbBtn">🏆 Лидерборд</button>
+  </div>
+</div>
+
+<div id="gameOver" class="modal hidden">
+  <div class="modal-card">
+    <h2 id="overTitle">Капибары переполнили коробку! 😱</h2>
+    <p class="final-score">Ты набрал <b id="finalScore">0</b> очков<br>
+    и вырастил <b id="topAnimal"></b></p>
+    <input id="nameInput" maxlength="16" placeholder="Имя для лидерборда">
+    <button id="submitScore" class="primary">В лидерборд!</button>
+    <div class="modal-actions">
+      <button id="shareBtn2">📢 Похвастаться</button>
+      <button id="restartBtn2">🔁 Ещё раз</button>
+    </div>
+    <p id="submitStatus" class="status"></p>
+  </div>
+</div>
+
+<div id="leaderboard" class="modal hidden">
+  <div class="modal-card">
+    <h2>🏆 Лидерборд</h2>
+    <ol id="lbList"></ol>
+    <button id="lbClose" class="primary">Закрыть</button>
+    <p id="lbSource" class="status"></p>
+  </div>
+</div>
+
+<script src="js/matter.min.js"></script>
+<script src="js/config.js"></script>
+<script src="js/leaderboard.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
