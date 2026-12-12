@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  var DEFAULTS = { sfx: true, music: true, gfx: 'high', fps: 60, showFps: false };
+  var DEFAULTS = { sfx: true, music: true, gfx: 'high', fps: 60, showFps: false, vib: true };
   var KEY = 'capybara_settings';
   var data;
 

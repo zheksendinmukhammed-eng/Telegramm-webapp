@@ -25,6 +25,17 @@
       current = name;
       if (name === 'menu') {
         document.getElementById('menuBest').textContent = localStorage.getItem('capybara_best') || '0';
+        var max = parseInt(localStorage.getItem('capybara_maxtier') || '0', 10);
+        var strip = document.getElementById('zooStrip');
+        strip.innerHTML = '';
+        for (var t = 0; t < Sprites.count; t++) {
+          var im = document.createElement('img');
+          im.src = Sprites.dataUrl(t);
+          im.alt = 'зверь ' + (t + 1);
+          if (t > max) im.className = 'unknown';
+          else if (t === max) im.className = 'latest';
+          strip.appendChild(im);
+        }
       }
     },
 

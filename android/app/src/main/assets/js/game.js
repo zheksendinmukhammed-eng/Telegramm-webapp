@@ -25,9 +25,10 @@
   ];
 
   var TIER_WORDS = { 4: 'great', 5: 'super', 6: 'amazing', 7: 'incredible', 8: 'unbelievable', 9: 'legendary' };
-  var COMBO_WORDS = ['nice', 'great', 'super', 'amazing', 'incredible', 'unbelievable', 'legendary'];
+  var COMBO_WORDS = ['nice', 'great', 'super', 'wow', 'amazing', 'fantastic', 'incredible', 'unbelievable', 'legendary'];
   var WORD_TEXT = {
-    nice: 'NICE!', great: 'GREAT!', super: 'SUPER!', amazing: 'AMAZING!',
+    nice: 'NICE!', great: 'GREAT!', super: 'SUPER!', wow: 'WOW!',
+    amazing: 'AMAZING!', fantastic: 'FANTASTIC!',
     incredible: 'INCREDIBLE!', unbelievable: 'UNBELIEVABLE!', legendary: 'LEGENDARY!'
   };
 
@@ -37,14 +38,17 @@
   var engine, world, score, best, over, dropX, nextTier;
   var overTimer = 0, lastDrop = 0, lastTs = 0, lastRender = 0, recordShown = false;
   var running = false, started = false;
-  var particles = [], rings = [], floaters = [], shake = 0;
+  var particles = [], rings = [], floaters = [], poofs = [], shake = 0;
   var comboCount = 0, comboTime = 0;
   var frames = 0, fpsTime = 0;
+  var maxTier = parseInt(localStorage.getItem('capybara_maxtier') || '0', 10);
 
   var el = {
     score: document.getElementById('score'),
     best: document.getElementById('best'),
     next: document.getElementById('nextImg'),
+    next2: document.getElementById('nextImg2'),
+    flash: document.getElementById('flash'),
     over: document.getElementById('gameOver'),
     finalScore: document.getElementById('finalScore'),
     topAnimal: document.getElementById('topAnimal'),
@@ -81,9 +85,18 @@
     return 3;
   }
 
+  // Очередь из двух зверей: сейчас + следующий
+  var queue = [];
+  function fillQueue() {
+    while (queue.length < 2) queue.push(randomTier());
+  }
+
   function spawnAim() {
-    nextTier = randomTier();
+    fillQueue();
+    nextTier = queue.shift();
+    fillQueue();
     el.next.src = Sprites.dataUrl(nextTier);
+    el.next2.src = Sprites.dataUrl(queue[0]);
   }
 
   function updateMuteIcon() {
@@ -97,7 +110,7 @@
     world = engine.world;
     score = 0; over = false; overTimer = 0; lastDrop = 0;
     dropX = W / 2;
-    particles = []; rings = []; floaters = []; shake = 0;
+    particles = []; rings = []; floaters = []; poofs = []; shake = 0;
     comboCount = 0; comboTime = 0; recordShown = false;
     el.score.textContent = '0';
     el.over.classList.add('hidden');
@@ -136,7 +149,7 @@
     });
     body.tier = nextTier;
     body.createdAt = Date.now();
-    body.squash = 0;
+    body.bornAt = 0;
     MatterWorld.add(world, body);
     Sfx.land(nextTier);
     lastDrop = Date.now();
@@ -154,12 +167,16 @@
       var my = (a.position.y + b.position.y) / 2;
       MatterWorld.remove(world, a);
       MatterWorld.remove(world, b);
-      addScore(t + 1);
-      burst(mx, my, t + 1, t + 1);
-      Sfx.merge(t);
       var now = Date.now();
       comboCount = now - comboTime < 1800 ? comboCount + 1 : 1;
       comboTime = now;
+
+      var base = t + 1;
+      var mult = Math.min(comboCount, 5);
+      addScore(base * mult);
+      burst(mx, my, t + 1, t + 1, mult);
+      Sfx.merge(t);
+      if (Settings.get('vib') && navigator.vibrate) navigator.vibrate(15 + t * 8);
 
       var newTier = t + 1;
       if (newTier < TIERS.length) {
@@ -169,8 +186,12 @@
         });
         nb.tier = newTier;
         nb.createdAt = Date.now();
-        nb.squash = 1;
+        nb.bornAt = now;
         MatterWorld.add(world, nb);
+        if (newTier > maxTier) {
+          maxTier = newTier;
+          localStorage.setItem('capybara_maxtier', maxTier);
+        }
       } else {
         addScore(50);
         toast('🐋🐋 ДВЕ КИТИБАРЫ! ЛЕГЕНДА! +50 🐋🐋');
@@ -183,13 +204,21 @@
         bigWord(word);
         Voice.say(word);
       }
-      if (newTier >= 6 && Settings.get('gfx') === 'high') shake = Math.min(shake + 8, 14);
+      if (newTier >= 6 && Settings.get('gfx') === 'high') {
+        shake = Math.min(shake + 8, 14);
+        flash();
+      }
     });
   }
 
-  function burst(x, y, n, tier) {
-    if (Settings.get('gfx') !== 'high') return;
+  function burst(x, y, n, tier, mult) {
     var color = TIERS[Math.min(tier, TIERS.length - 1)].color;
+    floaters.push({
+      x: x, y: y - 10,
+      text: mult > 1 ? '+' + (n * mult) + ' x' + mult : '+' + n,
+      life: 1, tier: tier
+    });
+    if (Settings.get('gfx') !== 'high') return;
     var count = 10 + tier * 2;
     for (var i = 0; i < count; i++) {
       var ang = Math.random() * Math.PI * 2;
@@ -200,11 +229,30 @@
         vy: Math.sin(ang) * sp - 2,
         r: 2 + Math.random() * 4,
         life: 1,
+        star: Math.random() < 0.35,
         color: Math.random() < 0.75 ? color : '#ffffff'
       });
     }
+    // облачко-паф
+    for (i = 0; i < 6; i++) {
+      poofs.push({
+        x: x + (Math.random() - 0.5) * 18,
+        y: y + (Math.random() - 0.5) * 18,
+        r: 6 + Math.random() * 8,
+        life: 1
+      });
+    }
     rings.push({ x: x, y: y, r: TIERS[Math.min(tier, TIERS.length - 1)].r * 0.6, life: 1, tier: tier });
-    floaters.push({ x: x, y: y - 10, text: '+' + (tier + (tier >= TIERS.length - 1 ? 50 : 0)), life: 1, tier: tier });
+    if (tier >= 5) rings.push({ x: x, y: y, r: TIERS[Math.min(tier, TIERS.length - 1)].r * 0.3, life: 1.3, tier: tier });
+  }
+
+  function flash() {
+    el.flash.style.transition = 'none';
+    el.flash.style.opacity = '0.3';
+    requestAnimationFrame(function () {
+      el.flash.style.transition = 'opacity .5s';
+      el.flash.style.opacity = '0';
+    });
   }
 
   function bigWord(key) {
@@ -294,6 +342,12 @@
       f.life -= 0.018 * k;
       if (f.life <= 0) floaters.splice(i, 1);
     }
+    for (i = poofs.length - 1; i >= 0; i--) {
+      var pf = poofs[i];
+      pf.r += 0.8 * k;
+      pf.life -= 0.04 * k;
+      if (pf.life <= 0) poofs.splice(i, 1);
+    }
     shake = Math.max(0, shake - 0.6 * k);
   }
 
@@ -307,16 +361,22 @@
     if (overTimer > 1300) gameOver();
   }
 
-  function drawSprite(b) {
+  // Пружинный squash при рождении: 0..400мс с затухающим колебанием
+  function springScale(b, ts) {
+    var t = b.bornAt ? ts - b.bornAt : 9999;
+    if (t > 420 || !b.bornAt) return 1;
+    var p = t / 420;
+    return 1 + 0.32 * Math.sin(p * Math.PI * 2.6) * (1 - p);
+  }
+
+  function drawSprite(b, ts) {
     var t = TIERS[b.tier];
-    var sq = b.squash || 0;
-    if (sq > 0) b.squash = Math.max(0, sq - 0.08);
-    var sx = 1 + sq * 0.25, sy = 1 - sq * 0.2;
+    var sc = springScale(b, ts);
     var size = t.r * 3.2;
     ctx.save();
     ctx.translate(b.position.x, b.position.y);
     ctx.rotate(b.angle);
-    ctx.scale(sx, sy);
+    ctx.scale(sc, 2 - sc);
     ctx.drawImage(Sprites.get(b.tier), -size / 2, -size / 2, size, size);
     ctx.restore();
   }
@@ -340,7 +400,16 @@
 
     MatterComposite.allBodies(world).forEach(function (b) {
       if (b.tier === undefined || b.merged) return;
-      drawSprite(b);
+      drawSprite(b, ts);
+    });
+
+    poofs.forEach(function (pf) {
+      ctx.globalAlpha = pf.life * 0.55;
+      ctx.beginPath();
+      ctx.arc(pf.x, pf.y, pf.r, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.globalAlpha = 1;
     });
 
     rings.forEach(function (rg) {
@@ -355,10 +424,26 @@
 
     particles.forEach(function (p) {
       ctx.globalAlpha = Math.max(0, p.life);
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r * p.life, 0, Math.PI * 2);
       ctx.fillStyle = p.color;
-      ctx.fill();
+      if (p.star) {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.life * 3);
+        var s = p.r * 2.2 * p.life;
+        ctx.beginPath();
+        ctx.moveTo(0, -s);
+        ctx.quadraticCurveTo(0, 0, s, 0);
+        ctx.quadraticCurveTo(0, 0, 0, s);
+        ctx.quadraticCurveTo(0, 0, -s, 0);
+        ctx.quadraticCurveTo(0, 0, 0, -s);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      } else {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r * p.life, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.globalAlpha = 1;
     });
 

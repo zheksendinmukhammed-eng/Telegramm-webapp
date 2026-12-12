@@ -24,6 +24,7 @@
   <img id="menuLogo" alt="🦫">
   <h1 class="menu-title">🦫 Сливай капибар</h1>
   <p class="menu-sub">сливай одинаковых — вырасти КИТИБАРУ</p>
+  <div id="zooStrip" title="Зверопедия"></div>
   <div class="menu-best">Рекорд: <b id="menuBest">0</b></div>
   <button id="playBtn" class="primary big">▶ Играть</button>
   <button id="menuLbBtn">🏆 Лидерборд</button>
@@ -44,7 +45,8 @@
 
     <div class="stage" id="stage">
       <canvas id="game" width="400" height="620"></canvas>
-      <div id="nextBox"><span>дальше</span><img id="nextImg" alt="дальше"></div>
+      <div id="flash"></div>
+      <div id="nextBox"><span>дальше</span><img id="nextImg" alt="дальше"><img id="nextImg2" alt=""></div>
       <div id="fpsCounter" class="hidden">60</div>
       <button id="restartBtn" class="hidden">🔁 Ещё раз</button>
     </div>
@@ -92,6 +94,7 @@
     <div class="set-row"><span>🎨 Графика</span><button id="setGfx" class="toggle"></button></div>
     <div class="set-row"><span>📺 FPS</span><button id="setFps" class="toggle"></button></div>
     <div class="set-row"><span>📈 Счётчик FPS</span><button id="setFpsShow" class="toggle"></button></div>
+    <div class="set-row"><span>📳 Вибрация</span><button id="setVib" class="toggle"></button></div>
     <button id="settingsClose" class="primary">Готово</button>
     <p class="status">Графика «Эконом» — без частиц и тряски, для слабых телефонов</p>
   </div>
