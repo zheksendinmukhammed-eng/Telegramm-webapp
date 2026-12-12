@@ -500,7 +500,7 @@
       drop: drop,
       state: function () {
         return {
-          score: score, over: over, started: started,
+          score: score, over: over, started: started, nextTier: nextTier,
           bodies: MatterComposite.allBodies(world).filter(function (b) { return b.tier !== undefined; }).length,
           particles: particles.length, combo: comboCount
         };

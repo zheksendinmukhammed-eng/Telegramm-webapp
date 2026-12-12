@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const puppeteer = require('puppeteer-core');
 
-const REPO = '/workspace/github__zheksendinmukhammed-eng__Telegramm-webapp';
+const REPO = path.resolve(__dirname, '..');
 const MIME = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.ogg': 'audio/ogg', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.png': 'image/png' };
 
 const server = http.createServer((req, res) => {

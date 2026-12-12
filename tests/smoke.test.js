@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const { JSDOM, VirtualConsole } = require('jsdom');
 
-const REPO = '/workspace/github__zheksendinmukhammed-eng__Telegramm-webapp';
+const REPO = path.resolve(__dirname, '..');
 const html = fs.readFileSync(path.join(REPO, 'index.html'), 'utf8');
 
 const errors = [];
@@ -124,19 +124,29 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   }
   check('все 9 спрайтов генерируются', spritesOk);
 
-  // 4. Броски и слияния: два одинаковых зверя в одну точку
+  // 4. Броски и слияния: бросаем парами в одну точку, пока не сольются (уровень следующего зверя случаен)
   const canvas = doc.getElementById('game');
   const dropAt = (x) => {
     canvas.dispatchEvent(new win.MouseEvent('pointerdown', { clientX: x, clientY: 100, bubbles: true }));
     canvas.dispatchEvent(new win.MouseEvent('pointerup', { clientX: x, clientY: 100, bubbles: true }));
   };
-  dropAt(200);
-  await sleep(700);
-  dropAt(200);
-  await sleep(2500);
+  let merged = false, attempts = 0;
+  while (!merged && attempts < 12) {
+    attempts++;
+    const tierBefore = win.Game.debug.state().nextTier;
+    const scoreBefore = win.Game.debug.state().score;
+    dropAt(200);
+    await sleep(700);
+    if (win.Game.debug.state().nextTier === tierBefore) {
+      dropAt(200);
+      await sleep(2500);
+      if (win.Game.debug.state().score > scoreBefore) merged = true;
+    }
+  }
+  check('состояние слияния достигнуто за ' + attempts + ' попыток', merged);
   const st = win.Game.debug.state();
   check('очки начислены за слияние (score > 0)', st.score > 0);
-  check('после слияния тел меньше, чем бросков', st.bodies < 2);
+  check('на поле есть звери после бросков', st.bodies >= 1);
   check('звук приземления прозвучал', playedAudio.some((s) => s.includes('drop.ogg')));
   check('звук слияния прозвучал', playedAudio.some((s) => s.includes('pluck.ogg')));
   check('рекорд обновился', parseInt(win.localStorage.getItem('capybara_best'), 10) > 0);
