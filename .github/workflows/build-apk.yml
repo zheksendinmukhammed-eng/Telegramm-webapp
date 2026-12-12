@@ -25,12 +25,15 @@ jobs:
           npm i jsdom puppeteer-core
 
       - name: Headless smoke tests
+        env:
+          NODE_PATH: /tmp/node_modules
         run: |
           cd /tmp
           node $GITHUB_WORKSPACE/tests/smoke.test.js
 
       - name: Real browser visual test
         env:
+          NODE_PATH: /tmp/node_modules
           CHROME_PATH: /usr/bin/chromium
         run: |
           cd /tmp
