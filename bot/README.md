@@ -31,14 +31,24 @@ cp .env.example .env      # и вставь токен от @BotFather в bot/.e
 python -m bot.main
 ```
 
-## Деплой на Railway (бесплатно, 10 минут)
+## Деплой бесплатно: Render + UptimeRobot (15 минут, без карты)
 
-1. Зайди на [railway.com](https://railway.com) → New Project → **Deploy from GitHub repo** → выбери этот репозиторий.
-2. Railway увидит `bot/Dockerfile` — если спросит root directory, укажи `bot`.
-3. В сервисе открой **Variables** → добавь `BOT_TOKEN` = токен от @BotFather.
-4. Деплой перезапустится сам — бот в сети 24/7.
+1. Зайди на [render.com](https://render.com) → Sign up через GitHub.
+2. **New +** → **Web Service** → подключи репозиторий `Telegramm-webapp`.
+3. Настройки:
+   - **Root Directory:** `bot`
+   - **Runtime:** Docker
+   - **Instance Type:** Free
+4. **Environment Variables** → добавь `BOT_TOKEN` = токен от @BotFather.
+5. **Create Web Service** → ждёшь сборку ~3 минуты.
+6. Бот работает, но бесплатный инстанс засыпает через 15 минут без HTTP-запросов. Разбудим пингом:
+   - зайди на [uptimerobot.com](https://uptimerobot.com) → бесплатный аккаунт;
+   - **Add New Monitor** → тип HTTP(s) → вставь адрес из Render (вида `https://твое-имя.onrender.com`) → интервал 5 минут.
+7. Готово: бот живёт 24/7 бесплатно. При холодном старте первый ответ может занять ~30-60 секунд.
 
-Альтернатива: [Render](https://render.com) → New → Background Worker → тот же Dockerfile и переменная `BOT_TOKEN`.
+## Альтернатива: Railway
+
+Railway больше не бесплатен после триала (~$5/мес): [railway.com](https://railway.com) → Deploy from GitHub repo → root directory `bot` → Variables → `BOT_TOKEN`. Сон не нужен, бот отвечает мгновенно.
 
 ## Важно
 
