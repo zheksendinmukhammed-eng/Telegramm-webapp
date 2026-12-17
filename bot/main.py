@@ -43,9 +43,8 @@ async def main() -> None:
     dp = Dispatcher()
     dp.include_router(router)
 
-    await bot.delete_webhook(drop_pending_updates=True)
-    if os.environ.get("PORT"):
-        await start_keepalive_server()
+    await bot.delete_webhook(drop_pending_updates=False)
+    await start_keepalive_server()
     logging.info("Бот запущен (long polling)")
     await dp.start_polling(bot)
 
