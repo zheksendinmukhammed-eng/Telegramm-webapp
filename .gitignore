@@ -1,0 +1,16 @@
+# Секреты
+bot/.env
+.env
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Node / игра (существующее)
+node_modules/
+
+# Прочее
+*.log
+.DS_Store
