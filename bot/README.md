@@ -31,25 +31,23 @@ cp bot/.env.example bot/.env   # и вставь токен от @BotFather в b
 BOT_TOKEN=твой_токен python -m bot.main
 ```
 
-## Деплой бесплатно: Render + UptimeRobot (15 минут, без карты)
+## Деплой бесплатно: Koyeb (15 минут, без карты)
 
-1. Зайди на [render.com](https://render.com) → Sign up через GitHub.
-2. **New +** → **Web Service** → подключи репозиторий `Telegramm-webapp`.
-3. Настройки:
-   - **Root Directory:** оставь **пустым** (Dockerfile уже в корне репозитория)
-   - **Runtime:** Docker
-   - **Instance Type:** Free
-4. **Environment Variables** → добавь `BOT_TOKEN` = токен от @BotFather.
-5. **Create Web Service** → ждёшь сборку ~3 минуты.
-6. В логах должно появиться `Бот запущен (long polling)` — значит, работает. Теперь `/start` в Telegram отвечает меню.
-7. Бот работает, но бесплатный инстанс засыпает через 15 минут без HTTP-запросов. Разбудим пингом:
+1. Зайди на [koyeb.com](https://koyeb.com) → Sign up через GitHub.
+2. **Create Service** (или Overview → Create App) → **GitHub** → выбери репозиторий `Telegramm-webapp`, ветка `main`.
+3. Билдер определится сам: **Dockerfile** (он в корне репозитория).
+4. **Instance:** Free, **Exposed port:** `8000` (HTTP) — бот сам поднимает keep-alive сервер на этом порту.
+5. **Environment Variables** → добавь `BOT_TOKEN` = токен от @BotFather.
+6. **Deploy** → ждёшь сборку ~3 минуты. В логах должно появиться `Бот запущен (long polling)`.
+7. Проверь: `/start` в Telegram отвечает меню конвертации.
+8. Бесплатный инстанс засыпает без HTTP-запросов. Разбудим пингом:
    - зайди на [uptimerobot.com](https://uptimerobot.com) → бесплатный аккаунт;
-   - **Add New Monitor** → тип HTTP(s) → вставь адрес из Render (вида `https://твое-имя.onrender.com`) → интервал 5 минут.
-8. Готово: бот живёт 24/7 бесплатно. При холодном старте первый ответ может занять ~30-60 секунд.
+   - **Add New Monitor** → тип HTTP(s) → вставь адрес сервиса из Koyeb (вида `https://имя-xxx.koyeb.app`) → интервал 5 минут.
+9. Готово: бот живёт 24/7 бесплатно. Сообщения, присланные пока он спал, не теряются — бот обработает их сразу после пробуждения (первый ответ при холодном старте ~30-60 секунд).
 
-## Альтернатива: Railway
+## Альтернатива: Render
 
-Railway больше не бесплатен после триала (~$5/мес): [railway.com](https://railway.com) → Deploy from GitHub repo → Root Directory `bot` → Variables → `BOT_TOKEN`. Сон не нужен, бот отвечает мгновенно.
+Тоже бесплатно, но только для типа сервиса **Web Service** (не Background Worker — он платный): [render.com](https://render.com) → New + → Web Service → репозиторий → Root Directory оставить пустым, Runtime Docker, Instance Free → переменная `BOT_TOKEN` → дальше UptimeRobot, как выше.
 
 ## Важно
 
