@@ -24,11 +24,11 @@
 ## Локальный запуск
 
 ```bash
-cd bot
+# из корня репозитория (не из папки bot)
 python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env      # и вставь токен от @BotFather в bot/.env
-python -m bot.main
+pip install -r bot/requirements.txt
+cp bot/.env.example bot/.env   # и вставь токен от @BotFather в bot/.env
+BOT_TOKEN=твой_токен python -m bot.main
 ```
 
 ## Деплой бесплатно: Render + UptimeRobot (15 минут, без карты)
@@ -36,19 +36,20 @@ python -m bot.main
 1. Зайди на [render.com](https://render.com) → Sign up через GitHub.
 2. **New +** → **Web Service** → подключи репозиторий `Telegramm-webapp`.
 3. Настройки:
-   - **Root Directory:** `bot`
+   - **Root Directory:** оставь **пустым** (Dockerfile уже в корне репозитория)
    - **Runtime:** Docker
    - **Instance Type:** Free
 4. **Environment Variables** → добавь `BOT_TOKEN` = токен от @BotFather.
 5. **Create Web Service** → ждёшь сборку ~3 минуты.
-6. Бот работает, но бесплатный инстанс засыпает через 15 минут без HTTP-запросов. Разбудим пингом:
+6. В логах должно появиться `Бот запущен (long polling)` — значит, работает. Теперь `/start` в Telegram отвечает меню.
+7. Бот работает, но бесплатный инстанс засыпает через 15 минут без HTTP-запросов. Разбудим пингом:
    - зайди на [uptimerobot.com](https://uptimerobot.com) → бесплатный аккаунт;
    - **Add New Monitor** → тип HTTP(s) → вставь адрес из Render (вида `https://твое-имя.onrender.com`) → интервал 5 минут.
-7. Готово: бот живёт 24/7 бесплатно. При холодном старте первый ответ может занять ~30-60 секунд.
+8. Готово: бот живёт 24/7 бесплатно. При холодном старте первый ответ может занять ~30-60 секунд.
 
 ## Альтернатива: Railway
 
-Railway больше не бесплатен после триала (~$5/мес): [railway.com](https://railway.com) → Deploy from GitHub repo → root directory `bot` → Variables → `BOT_TOKEN`. Сон не нужен, бот отвечает мгновенно.
+Railway больше не бесплатен после триала (~$5/мес): [railway.com](https://railway.com) → Deploy from GitHub repo → Root Directory `bot` → Variables → `BOT_TOKEN`. Сон не нужен, бот отвечает мгновенно.
 
 ## Важно
 

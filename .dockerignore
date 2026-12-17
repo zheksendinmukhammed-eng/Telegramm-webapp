@@ -1,0 +1,12 @@
+.git
+apk
+android
+audio
+css
+js
+tests
+bot/.env
+bot/__pycache__
+node_modules
+*.log
+.DS_Store
